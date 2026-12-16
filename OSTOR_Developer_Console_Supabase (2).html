@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OSTOR Developer Console</title>
+<style>
+:root{--orange:#ff7900;--bg:#f5f6f8;--ink:#202124;--muted:#6b7280;--line:#e8e9ed}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink)}
+header{background:#fff;border-bottom:1px solid var(--line)}.top{max-width:950px;margin:auto;padding:14px 18px;display:flex;align-items:center;gap:13px}.logo{background:var(--orange);color:#fff;font-weight:900;padding:9px 13px;border-radius:12px;letter-spacing:1px}h1{font-size:19px;margin:0}.grow{flex:1}a{color:#df6900;text-decoration:none;font-weight:700}
+main{max-width:950px;margin:24px auto;padding:0 18px}.panel{background:#fff;border:1px solid var(--line);border-radius:17px;padding:20px;margin-bottom:16px}.panel h2{font-size:19px;margin:0 0 14px}.muted{color:var(--muted);font-size:13px}.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{margin:10px 0}.field label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
+input,select,textarea{font:inherit;padding:12px;border:1px solid #d9dce2;border-radius:10px;width:100%;background:#fff}textarea{min-height:90px;resize:vertical}
+button{border:0;border-radius:10px;padding:11px 16px;font:inherit;font-weight:700;cursor:pointer}.primary{background:var(--orange);color:#fff}.secondary{background:#eee;color:#222}.danger{background:#fff0f0;color:#b42318}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+#message{margin:12px 0;padding:12px;border-radius:10px;background:#fff4e8;color:#874500;display:none}.appitem{border:1px solid var(--line);border-radius:12px;padding:13px;margin:10px 0;display:flex;gap:12px;align-items:center}.appitem strong{display:block}.appitem .grow{min-width:0}.badge{font-size:11px;background:#eaf7ee;color:#18733a;border-radius:20px;padding:4px 8px}
+[hidden]{display:none!important}
+@media(max-width:600px){.row{grid-template-columns:1fr}.appitem{align-items:flex-start;flex-wrap:wrap}}
+</style></head><body>
+<header><div class="top"><div class="logo">OSTOR</div><h1>Developer Console</h1><div class="grow"></div><a href="OSTOR_Store_Supabase.html">Open Store ↗</a></div></header>
+<main>
+<div id="message" role="status"></div>
+<section class="panel" id="authPanel"><h2>Developer account</h2><p class="muted">Create an account or sign in to publish apps.</p>
+<div class="field"><label>Email</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com"></div>
+<div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="At least 6 characters"></div>
+<div class="actions"><button class="primary" id="signup">Create account</button><button class="secondary" id="login">Sign in</button></div>
+</section>
+<section class="panel" id="dashboard" hidden>
+<div style="display:flex;align-items:center;gap:10px"><div class="grow"><h2 style="margin:0">Your developer dashboard</h2><div class="muted" id="who"></div></div><button class="secondary" id="logout">Sign out</button></div>
+<hr style="border:0;border-top:1px solid #eee;margin:18px 0">
+<h2>Publish an app</h2>
+<form id="publishForm">
+<div class="row"><div class="field"><label>App name *</label><input id="name" maxlength="45" required placeholder="My App"></div><div class="field"><label>Developer / studio name *</label><input id="developer" maxlength="50" required placeholder="Your studio"></div></div>
+<div class="row"><div class="field"><label>Category *</label><select id="category"><option>Games</option><option>Education</option><option>Tools</option><option>Entertainment</option><option>Social</option><option>Other</option></select></div><div class="field"><label>Version *</label><input id="version" maxlength="20" required placeholder="1.0.0"></div></div>
+<div class="field"><label>Description *</label><textarea id="description" maxlength="500" required placeholder="Tell people what your app does"></textarea></div>
+<div class="field"><label>APK download URL (HTTPS) *</label><input id="apk" type="url" required placeholder="https://example.com/my-app.apk"></div>
+<div class="field"><label>App icon URL (optional, HTTPS)</label><input id="icon" type="url" placeholder="https://example.com/icon.png"></div>
+<p class="muted">The APK is hosted outside Supabase. This form stores its download link and app details in your Supabase database.</p>
+<button class="primary" type="submit" id="publish">Publish app</button>
+</form></section>
+<section class="panel" id="myApps" hidden><h2>Your published apps</h2><div id="list" class="muted">Loading…</div></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* Paste the same Supabase Project URL and anon/public key used in the Store file. */
+const SUPABASE_URL="https://ajfezxogyqapivzbjjdo.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_hdYPGc0U3G5IdQq4IiBAQ_v8kJjyzr";
+let db=null,user=null;
+const $=id=>document.getElementById(id), msg=t=>{ $("message").textContent=t;$("message").style.display="block" };
+function validHttps(v){try{return new URL(v).protocol==="https:"}catch{return false}}
+async function init(){
+ if(!window.supabase){msg("Supabase library failed to load. Check your internet connection.");return}
+ if(SUPABASE_URL.startsWith("PASTE_")||SUPABASE_ANON_KEY.startsWith("PASTE_")){msg("Setup needed: add your Supabase Project URL and anon public key in this file.");return}
+ db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+ const {data:{session}}=await db.auth.getSession();setUser(session?.user||null);
+ db.auth.onAuthStateChange((_event,session)=>setUser(session?.user||null));
+}
+function setUser(u){user=u;$("authPanel").hidden=!!u;$("dashboard").hidden=!u;$("myApps").hidden=!u;if(u){$("who").textContent=u.email||u.id;loadApps()}}
+async function auth(kind){
+ const email=$("email").value.trim(),password=$("password").value;
+ if(!email||password.length<6){msg("Enter a valid email and a password with at least 6 characters.");return}
+ const result=kind==="signup"?await db.auth.signUp({email,password}):await db.auth.signInWithPassword({email,password});
+ if(result.error)msg(result.error.message);else if(kind==="signup"&&!result.data.session)msg("Account created. Check your email to confirm it, then sign in.");else msg("Signed in successfully.");
+}
+$("signup").onclick=()=>auth("signup");$("login").onclick=()=>auth("login");
+$("logout").onclick=async()=>{const {error}=await db.auth.signOut();if(error)msg(error.message);else msg("Signed out.")};
+$("publishForm").addEventListener("submit",async e=>{
+ e.preventDefault();if(!user)return;
+ const apk=$("apk").value.trim(),icon=$("icon").value.trim();
+ if(!validHttps(apk)||(icon&&!validHttps(icon))){msg("Use valid HTTPS links for the APK and icon.");return}
+ $("publish").disabled=true;
+ const record={name:$("name").value.trim(),developer_name:$("developer").value.trim(),category:$("category").value,version:$("version").value.trim(),description:$("description").value.trim(),apk_url:apk,icon_url:icon||null,developer_id:user.id,status:"published"};
+ const {error}=await db.from("apps").insert(record);
+ $("publish").disabled=false;
+ if(error)msg("Publish failed: "+error.message);else{msg("App published! It should now appear in the OSTOR Store.");e.target.reset();loadApps()}
+});
+async function loadApps(){
+ const {data,error}=await db.from("apps").select("id,name,category,version,status,created_at").eq("developer_id",user.id).order("created_at",{ascending:false});
+ const box=$("list");box.replaceChildren();
+ if(error){box.textContent="Could not load apps: "+error.message;return}
+ if(!data.length){box.textContent="You have not published any apps yet.";return}
+ data.forEach(a=>{
+  const item=document.createElement("div");item.className="appitem";
+  const info=document.createElement("div");info.className="grow";
+  const name=document.createElement("strong");name.textContent=a.name;
+  const details=document.createElement("span");details.className="muted";details.textContent=`${a.category} · v${a.version} · ${a.status}`;
+  info.append(name,details);
+  const del=document.createElement("button");del.className="danger";del.textContent="Delete";
+  del.onclick=async()=>{if(!confirm("Delete this app listing?"))return;const {error}=await db.from("apps").delete().eq("id",a.id);if(error)msg(error.message);else{msg("App listing deleted.");loadApps()}};
+  item.append(info,del);box.append(item);
+ });
+}
+init();
+</script></body></html>

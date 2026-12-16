@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OSTOR — App Store</title>
+<style>
+:root{--orange:#ff7900;--bg:#f5f6f8;--ink:#202124;--muted:#6b7280;--line:#e8e9ed}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink)}
+header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:3}
+.top{max-width:1100px;margin:auto;padding:14px 18px;display:flex;align-items:center;gap:14px}
+.logo{background:var(--orange);color:#fff;font-weight:900;padding:9px 13px;border-radius:12px;letter-spacing:1px}
+h1{font-size:20px;margin:0}.grow{flex:1}.link{color:#e66b00;text-decoration:none;font-weight:700}
+main{max-width:1100px;margin:24px auto;padding:0 18px}.hero{background:linear-gradient(120deg,#ff7900,#ff9d36);color:#fff;padding:24px;border-radius:20px}
+.hero h2{margin:0 0 6px;font-size:25px}.hero p{margin:0;opacity:.95}
+.search{display:flex;gap:10px;margin:20px 0}.search input{flex:1}
+input,select,textarea{font:inherit;padding:12px 13px;border:1px solid #d9dce2;border-radius:11px;background:#fff;min-width:0;width:100%}
+.tabs{display:flex;gap:8px;overflow:auto;margin:16px 0}.tab{border:0;border-radius:22px;padding:9px 16px;background:#e9eaee;white-space:nowrap;cursor:pointer}.tab.active{background:#202124;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:14px}
+.app{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;gap:12px;min-width:0}
+.appicon{width:58px;height:58px;flex:none;border-radius:15px;object-fit:cover;background:#fff0e2}
+.appicon.fallback{display:grid;place-items:center;color:#fff;background:var(--orange);font-weight:900;font-size:23px}
+.app h3{margin:0 0 3px;font-size:16px;overflow-wrap:anywhere}.meta{color:var(--muted);font-size:12px}.desc{font-size:13px;color:#555;margin:8px 0;overflow-wrap:anywhere}
+.download{display:inline-block;background:var(--orange);color:#fff;text-decoration:none;padding:8px 13px;border-radius:9px;font-weight:700;font-size:13px}
+.notice{padding:14px;background:#fff;border:1px solid var(--line);border-radius:12px;color:var(--muted)}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:30px}
+@media(max-width:520px){.hero h2{font-size:21px}.top{padding:12px}.search{flex-direction:column}}
+</style></head>
+<body>
+<header><div class="top"><div class="logo">OSTOR</div><h1>App Store</h1><div class="grow"></div><a class="link" href="OSTOR_Developer_Console_Supabase.html">Developer Console ↗</a></div></header>
+<main>
+<section class="hero"><h2>Discover apps on OSTOR</h2><p>Explore apps published by developers.</p></section>
+<div class="search"><input id="q" placeholder="Search apps..." aria-label="Search apps"><select id="sort"><option value="new">Newest first</option><option value="az">Name A–Z</option></select></div>
+<div class="tabs" id="tabs"></div>
+<div id="status" class="notice">Connecting to OSTOR…</div>
+<div class="grid" id="apps"></div>
+</main><footer>OSTOR · App downloads are provided by their developers.</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* Paste your Supabase Project URL and anon/public key here. Never use a service_role key in browser code. */
+const SUPABASE_URL = "https://ajfezxogyqapivzbjjdo.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_hdYPGc0U3G5IdQq4IiBAQ_v8kJjyzr";
+const CATEGORIES = ["All","Games","Education","Tools","Entertainment","Social","Other"];
+const statusEl=document.getElementById("status"), grid=document.getElementById("apps");
+let client=null, allApps=[], category="All";
+function status(t){statusEl.textContent=t;statusEl.hidden=false}
+function makeTabs(){const box=document.getElementById("tabs");CATEGORIES.forEach(c=>{const b=document.createElement("button");b.className="tab"+(c===category?" active":"");b.textContent=c;b.onclick=()=>{category=c;makeTabs();render()};box.append(b)})}
+function render(){
+ const q=document.getElementById("q").value.trim().toLowerCase();
+ let list=allApps.filter(a=>(category==="All"||a.category===category)&&[a.name,a.developer_name,a.description,a.category].join(" ").toLowerCase().includes(q));
+ if(document.getElementById("sort").value==="az")list.sort((a,b)=>a.name.localeCompare(b.name));
+ else list.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+ grid.replaceChildren();statusEl.hidden=list.length>0;
+ if(!list.length){status("No apps found. Try another search or category.");return}
+ list.forEach(a=>{
+  const card=document.createElement("article");card.className="app";
+  let icon;
+  if(a.icon_url){icon=document.createElement("img");icon.className="appicon";icon.src=a.icon_url;icon.alt="";icon.onerror=()=>{icon.removeAttribute("src");icon.className="appicon fallback";icon.textContent=(a.name||"O").slice(0,1).toUpperCase()}}
+  else{icon=document.createElement("div");icon.className="appicon fallback";icon.textContent=(a.name||"O").slice(0,1).toUpperCase()}
+  const info=document.createElement("div");info.style.minWidth="0";
+  const h=document.createElement("h3");h.textContent=a.name;
+  const meta=document.createElement("div");meta.className="meta";meta.textContent=`${a.category} · v${a.version} · by ${a.developer_name}`;
+  const desc=document.createElement("p");desc.className="desc";desc.textContent=a.description||"No description provided.";
+  const link=document.createElement("a");link.className="download";link.href=a.apk_url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Download";
+  info.append(h,meta,desc,link);card.append(icon,info);grid.append(card);
+ });
+}
+async function start(){
+ if(!window.supabase){status("Could not load Supabase. Check your internet connection.");return}
+ if(SUPABASE_URL.startsWith("PASTE_")||SUPABASE_ANON_KEY.startsWith("PASTE_")){status("Setup needed: add your Supabase Project URL and anon public key in this file.");return}
+ client=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+ const {data,error}=await client.from("apps").select("id,name,developer_name,category,version,description,apk_url,icon_url,created_at").eq("status","published").order("created_at",{ascending:false});
+ if(error){status("Could not load apps: "+error.message);return}
+ allApps=data||[];render();if(!allApps.length)status("No published apps yet. Developers can publish from the Developer Console.");
+}
+document.getElementById("q").addEventListener("input",render);
+document.getElementById("sort").addEventListener("change",render);
+makeTabs();start();
+</script></body></html>
